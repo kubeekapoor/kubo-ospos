@@ -1,0 +1,31 @@
+# Lista blanca: por defecto no entra nada.
+*
+
+!kubo/Dockerfile
+!kubo/Dockerfile.dockerignore
+!kubo/php.ini
+
+!app/**
+!public/**
+!resources/**
+
+!composer.json
+!composer.lock
+!package.json
+!package-lock.json
+!gulpfile.js
+!spark
+!preload.php
+!LICENSE
+!writable/uploads/importCustomers.csv
+
+# Exclusiones de secretos, datos locales y archivos generados.
+**/.env
+**/.env.*
+app/Config/Email.php
+public/uploads/**
+public/resources/**
+public/license/**
+
+# Plantilla sin secretos que sí se necesita.
+!.env.example

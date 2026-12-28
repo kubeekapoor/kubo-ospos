@@ -1,0 +1,77 @@
+name: kubo-ospos
+
+services:
+  db:
+    image: "mariadb:11.4.14@sha256:a106fece95d9c406df814614fb6c7922df0687a04b38810c794223e12758eca0"
+    restart: unless-stopped
+    environment:
+      MARIADB_DATABASE: "${KUBO_DB_NAME:?falta KUBO_DB_NAME}"
+      MARIADB_USER: "${KUBO_DB_USER:?falta KUBO_DB_USER}"
+      MARIADB_PASSWORD: "${KUBO_DB_PASSWORD:?falta KUBO_DB_PASSWORD}"
+      MARIADB_ROOT_PASSWORD: "${KUBO_DB_ROOT_PASSWORD:?falta KUBO_DB_ROOT_PASSWORD}"
+      TZ: "America/Mazatlan"
+    volumes:
+      - "db-data:/var/lib/mysql"
+    networks:
+      - "kubo-net"
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: "10s"
+      timeout: "5s"
+      retries: 10
+      start_period: "30s"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+  app:
+    image: "kubo-ospos:3.4.4-local"
+    build:
+      context: ".."
+      dockerfile: "kubo/Dockerfile"
+      target: "runtime"
+      args:
+        OSPOS_REVISION: "${KUBO_REVISION:-unknown}"
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: "service_healthy"
+    ports:
+      - "127.0.0.1:8080:80"
+    environment:
+      CI_ENVIRONMENT: "production"
+      ALLOWED_HOSTNAMES: "127.0.0.1:8080,localhost:8080"
+      FORCE_HTTPS: "false"
+      TZ: "America/Mazatlan"
+      OSPOS_ENV_DIR: "/run/ospos-config"
+      OSPOS_ENV_GROUP: "www-data"
+      MYSQL_HOST_NAME: "db"
+      MYSQL_DB_NAME: "${KUBO_DB_NAME:?falta KUBO_DB_NAME}"
+      MYSQL_USERNAME: "${KUBO_DB_USER:?falta KUBO_DB_USER}"
+      MYSQL_PASSWORD: "${KUBO_DB_PASSWORD:?falta KUBO_DB_PASSWORD}"
+    volumes:
+      - type: "bind"
+        source: "${KUBO_CONFIG_DIR:?falta KUBO_CONFIG_DIR}"
+        target: "/run/ospos-config"
+        bind:
+          create_host_path: false
+      - "uploads:/app/public/uploads"
+      - "logs:/app/writable/logs"
+    networks:
+      - "kubo-net"
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "5"
+
+volumes:
+  db-data:
+  uploads:
+  logs:
+
+networks:
+  kubo-net:
+    driver: "bridge"
